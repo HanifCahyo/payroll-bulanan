@@ -287,24 +287,32 @@
         <table class="columns">
             <tr>
                 <td class="column-left">
-                    <div class="sec-title">POKOK DAN TUNJANGAN</div>
+                    <div class="sec-title">PENERIMAAN</div>
                     <table class="data-table">
                         <tr>
-                            <td class="col-name">Pokok (Kehadiran {{ $employee->hadir }})</td>
+                            <td class="col-name">Gaji Pokok Kehadiran {{ $employee->hadir }}</td> Hari
                             <td class="col-amt">{{ $rp($employee->gaji_pokok) }}</td>
                         </tr>
-                        {{-- <tr>
+                        <tr>
                             <td class="col-name">Jabatan</td>
                             <td class="col-amt">{{ $rp($employee->tunjangan_jabatan) }}</td>
                         </tr>
                         <tr>
                             <td class="col-name">Profesi</td>
                             <td class="col-amt">{{ $rp($employee->tunjangan_profesi) }}</td>
-                        </tr> --}}
-                    </table>
-
-                    <div class="sec-title">LEMBUR / TAMBAHAN</div>
-                    <table class="data-table">
+                        </tr>
+                        <tr>
+                            <td class="col-name">Kinerja</td>
+                            <td class="col-amt">{{ $rp($employee->tunjangan_kinerja) }}</td>
+                        </tr>
+                        <tr>
+                            <td class="col-name">Premi dan cuti</td>
+                            <td class="col-amt">{{ $rp($employee->premi_cuti) }}</td>
+                        </tr>
+                        <tr>
+                            <td class="col-name">Gaji yang diterima</td>
+                            <td class="col-amt">{{ $rp($employee->gaji_2025_2026) }}</td>
+                        </tr>
                         <tr>
                             <td class="col-name">Tambahan</td>
                             <td class="col-amt">{{ $rp($employee->tambahan) }}</td>
@@ -336,7 +344,7 @@
                     </table>
                 </td>
                 <td class="column-right">
-                    <div class="sec-title deduction">POTONGAN</div>
+                    <div class="sec-title deduction">PENGELUARAN</div>
                     <table class="data-table">
                         <tr>
                             <td class="col-name">Angsuran Koperasi Ke-{{ $employee->koperasi_ke ?: '-' }}</td>
@@ -364,7 +372,7 @@
                     <table class="total-card">
                         <tr>
                             <td>
-                                <div class="total-label">UPAH YANG DITERIMA</div>
+                                <div class="total-label">GAJI YANG DITERIMA</div>
                                 <div style="font-size:7.5px;color:#065f46;margin-top:2px">
                                     Periode: {{ $employee->import->period }}
                                 </div>

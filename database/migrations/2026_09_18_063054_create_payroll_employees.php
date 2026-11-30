@@ -36,6 +36,7 @@ return new class extends Migration {
             $table->decimal('tunjangan_jabatan', 15, 2)->default(0);
             $table->decimal('tunjangan_profesi', 15, 2)->default(0);
             $table->decimal('tunjangan_kinerja', 15, 2)->default(0);
+            $table->decimal('gaji_2025_2026', 15, 2)->default(0);
 
 
             // CUTI

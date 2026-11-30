@@ -43,6 +43,7 @@ type Employee = {
     tidak_hadir: number;
     terlambat_menit: number;
     gaji_pokok: DecimalValue;
+    gaji_2025_2026: DecimalValue;
     tunjangan_jabatan: DecimalValue;
     tunjangan_profesi: DecimalValue;
     tunjangan_kinerja: DecimalValue;
@@ -95,6 +96,7 @@ type EditData = {
     tidak_hadir: number;
     terlambat_menit: number;
     gaji_pokok: number;
+    gaji_2025_2026: number;
     tunjangan_jabatan: number;
     tunjangan_profesi: number;
     tunjangan_kinerja: number;
@@ -141,6 +143,7 @@ const blankEdit: EditData = {
     tidak_hadir: 0,
     terlambat_menit: 0,
     gaji_pokok: 0,
+    gaji_2025_2026: 0,
     tunjangan_jabatan: 0,
     tunjangan_profesi: 0,
     tunjangan_kinerja: 0,
@@ -184,6 +187,7 @@ const numberFields = [
     ["tidak_hadir", "Tidak Hadir"],
     ["terlambat_menit", "Terlambat (menit)"],
     ["gaji_pokok", "Gaji Pokok"],
+    ["gaji_2025_2026", "Gaji 2025-2026"],
     ["tunjangan_jabatan", "Tunjangan Jabatan"],
     ["tunjangan_profesi", "Tunjangan Profesi"],
     ["tunjangan_kinerja", "Tunjangan Kinerja"],
@@ -251,6 +255,7 @@ export default function Detail({
             tidak_hadir: employee.tidak_hadir ?? 0,
             terlambat_menit: employee.terlambat_menit ?? 0,
             gaji_pokok: Number(employee.gaji_pokok ?? 0),
+            gaji_2025_2026: Number(employee.gaji_2025_2026 ?? 0),
             tunjangan_jabatan: Number(employee.tunjangan_jabatan ?? 0),
             tunjangan_profesi: Number(employee.tunjangan_profesi ?? 0),
             tunjangan_kinerja: Number(employee.tunjangan_kinerja ?? 0),

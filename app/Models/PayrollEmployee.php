@@ -25,6 +25,7 @@ class PayrollEmployee extends Model
         'tidak_hadir',
         'terlambat_menit',
         'gaji_pokok',
+        'gaji_2025_2026',
         'tunjangan_jabatan',
         'tunjangan_profesi',
         'tunjangan_kinerja',
