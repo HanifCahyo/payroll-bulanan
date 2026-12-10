@@ -55,9 +55,11 @@ class PayrollController extends Controller
         'ksi' => 'KSI',
         'tk' => 'TK',
         'email' => 'Email',
+        'masa_kerja' => 'Masa Kerja',
+        'jasa_2026' => 'Jasa',
     ];
 
-    private const STRING_FIELDS = ['nip', 'rekening', 'nama', 'jabatan', 'departemen', 'golongan', 'email'];
+    private const STRING_FIELDS = ['nip', 'rekening', 'nama', 'jabatan', 'departemen', 'golongan', 'email', 'masa_kerja'];
 
     private const INTEGER_FIELDS = [
         'hadir',
@@ -75,6 +77,7 @@ class PayrollController extends Controller
     public function form(Request $request): Response
     {
         return Inertia::render('Payroll/Upload', [
+            'type' => 'salary',
             'recentImports' => PayrollImport::where('type', 'salary')
                 ->latest()
                 ->withCount('employees')
@@ -86,7 +89,28 @@ class PayrollController extends Controller
     public function index(): Response
     {
         return Inertia::render('Payroll/Index', [
+            'type' => 'salary',
             'imports' => PayrollImport::where('type', 'salary')->latest()->withCount('employees')->get(),
+        ]);
+    }
+
+    public function jasaForm(): Response
+    {
+        return Inertia::render('Payroll/Upload', [
+            'type' => 'jasa_2026',
+            'recentImports' => PayrollImport::where('type', 'jasa_2026')
+                ->latest()
+                ->withCount('employees')
+                ->limit(5)
+                ->get(),
+        ]);
+    }
+
+    public function jasaIndex(): Response
+    {
+        return Inertia::render('Payroll/Index', [
+            'type' => 'jasa_2026',
+            'imports' => PayrollImport::where('type', 'jasa_2026')->latest()->withCount('employees')->get(),
         ]);
     }
 
@@ -96,14 +120,14 @@ class PayrollController extends Controller
         set_time_limit(300);
 
         $request->validate([
-            'type' => 'nullable|string|in:salary',
+            'type' => 'nullable|string|in:salary,jasa_2026',
             'file' => [
                 'required',
                 'file',
                 'max:51200',
                 function ($attribute, $value, $fail) {
                     $ext = strtolower($value->getClientOriginalExtension());
-                    if (!in_array($ext, ['xlsx', 'xlsm', 'xls'])) {
+                    if (! in_array($ext, ['xlsx', 'xlsm', 'xls'])) {
                         $fail('File harus berformat xlsx, xlsm, atau xls.');
                     }
                 },
@@ -138,24 +162,23 @@ class PayrollController extends Controller
         foreach ($headerRow as $letter => $value) {
             $value = trim((string) ($value ?? ''));
             if ($value !== '') {
-                $nameToLetters[$value][] = $letter;
+                $nameToLetters[strtolower($value)][] = $letter;
             }
         }
 
         $fieldToLetter = $this->resolveColumnLetters($nameToLetters);
 
-        foreach (['nama', 'email'] as $required) {
-            if (!isset($fieldToLetter[$required])) {
+        $type = $request->input('type', $request->route('type', 'salary'));
+        $requiredColumns = $type === 'jasa_2026'
+            ? ['nama', 'nip', 'departemen', 'masa_kerja', 'jasa_2026']
+            : ['nama', 'email', 'nip'];
+
+        foreach ($requiredColumns as $required) {
+            if (! isset($fieldToLetter[$required])) {
                 return back()->withErrors([
                     'file' => "Kolom '{$required}' tidak ditemukan di file Excel. Pastikan format file sudah benar.",
                 ]);
             }
-        }
-
-        if (!isset($fieldToLetter['nip'])) {
-            return back()->withErrors([
-                'file' => "Kolom 'NIP' tidak ditemukan di file Excel. Pastikan format file sudah benar.",
-            ]);
         }
 
         $dataRows = [];
@@ -179,8 +202,6 @@ class PayrollController extends Controller
         if ($totalRows === 0) {
             return back()->withErrors(['file' => 'Tidak ada data karyawan yang ditemukan di file.']);
         }
-
-        $type = 'salary';
 
         $import = PayrollImport::create([
             'file_name' => $request->file('file')->getClientOriginalName(),
@@ -223,14 +244,16 @@ class PayrollController extends Controller
             }
         }
 
-        if (!empty($batch)) {
+        if (! empty($batch)) {
             PayrollEmployee::insert($batch);
         }
         $spreadsheet->disconnectWorksheets();
         unset($spreadsheet, $allRows, $dataRows);
 
-        return redirect()->route('payroll.detail', $import->id)
-            ->with('success', "Berhasil import {$totalRows} karyawan untuk payroll.");
+        return redirect()->route($type === 'jasa_2026' ? 'jasa-2026.detail' : 'payroll.detail', $import->id)
+            ->with('success', $type === 'jasa_2026'
+                ? "Berhasil import {$totalRows} karyawan untuk Jasa."
+                : "Berhasil import {$totalRows} karyawan untuk payroll.");
     }
 
     /** @param array<string, list<string>> $nameToLetters
@@ -245,7 +268,10 @@ class PayrollController extends Controller
             $idx = $usedCount[$colName] ?? 0;
             $usedCount[$colName] = $idx + 1;
 
-            $letters = $nameToLetters[$colName] ?? [];
+            $letters = $nameToLetters[strtolower($colName)] ?? [];
+            if ($field === 'jasa_2026' && $letters === []) {
+                $letters = $nameToLetters['jasa 2026'] ?? [];
+            }
             if (isset($letters[$idx])) {
                 $result[$field] = $letters[$idx];
             }
@@ -274,7 +300,7 @@ class PayrollController extends Controller
             $str = str_replace(',', '.', $str); // ganti koma → titik desimal
         }
         // Hanya koma tanpa titik → "3,0" atau "500,00"
-        elseif (str_contains($str, ',') && !str_contains($str, '.')) {
+        elseif (str_contains($str, ',') && ! str_contains($str, '.')) {
             $str = str_replace(',', '.', $str);
         }
         // Hanya titik atau angka biasa → biarkan
@@ -283,6 +309,20 @@ class PayrollController extends Controller
     }
 
     public function detail(PayrollImport $import): Response
+    {
+        abort_unless($import->type === 'salary', 404);
+
+        return $this->renderDetail($import);
+    }
+
+    public function jasaDetail(PayrollImport $import): Response
+    {
+        abort_unless($import->type === 'jasa_2026', 404);
+
+        return $this->renderDetail($import);
+    }
+
+    private function renderDetail(PayrollImport $import): Response
     {
         return Inertia::render('Payroll/Detail', [
             'import' => $import,
@@ -295,7 +335,7 @@ class PayrollController extends Controller
     {
         if (defined('PHP_BINARY')) {
             $binary = PHP_BINARY;
-            if (!preg_match('/(fpm|cgi)/i', basename($binary)) && file_exists($binary) && is_executable($binary)) {
+            if (! preg_match('/(fpm|cgi)/i', basename($binary)) && file_exists($binary) && is_executable($binary)) {
                 return $binary;
             }
 
@@ -307,7 +347,7 @@ class PayrollController extends Controller
         }
 
         if (defined('PHP_BINDIR')) {
-            $cliBinary = PHP_BINDIR . (str_contains(PHP_OS, 'WIN') ? DIRECTORY_SEPARATOR . 'php.exe' : DIRECTORY_SEPARATOR . 'php');
+            $cliBinary = PHP_BINDIR.(str_contains(PHP_OS, 'WIN') ? DIRECTORY_SEPARATOR.'php.exe' : DIRECTORY_SEPARATOR.'php');
             if (file_exists($cliBinary) && is_executable($cliBinary)) {
                 return $cliBinary;
             }
@@ -337,7 +377,7 @@ class PayrollController extends Controller
     public static function startBackgroundWorker(): void
     {
         $basePath = base_path();
-        $artisanPath = $basePath . DIRECTORY_SEPARATOR . 'artisan';
+        $artisanPath = $basePath.DIRECTORY_SEPARATOR.'artisan';
         $phpBinary = self::getPhpCliBinary();
 
         if (str_contains(PHP_OS, 'WIN')) {
@@ -363,7 +403,7 @@ class PayrollController extends Controller
         try {
             self::startBackgroundWorker();
         } catch (\Throwable $e) {
-            return back()->with('error', 'Gagal memicu worker antrean background: ' . $e->getMessage());
+            return back()->with('error', 'Gagal memicu worker antrean background: '.$e->getMessage());
         }
 
         return back()->with('success', "Worker antrean background berhasil dipemicu untuk {$pendingCount} email. Pengiriman berjalan di latar belakang secara otomatis sampai selesai.");
@@ -381,7 +421,7 @@ class PayrollController extends Controller
             DB::table('jobs')->truncate();
             PayrollImport::where('status', 'sending')->update(['status' => 'done']);
         } catch (\Throwable $e) {
-            return back()->with('error', 'Gagal membatalkan antrean: ' . $e->getMessage());
+            return back()->with('error', 'Gagal membatalkan antrean: '.$e->getMessage());
         }
 
         return back()->with('success', "Berhasil membatalkan dan membersihkan {$pendingCount} antrean email.");
@@ -389,13 +429,29 @@ class PayrollController extends Controller
 
     public function exportPdf(PayrollEmployee $employee): \Illuminate\Http\Response
     {
+        abort_unless($employee->import->type === 'salary', 404);
+
+        return $this->downloadPdf($employee);
+    }
+
+    public function exportJasaPdf(PayrollEmployee $employee): \Illuminate\Http\Response
+    {
+        abort_unless($employee->import->type === 'jasa_2026', 404);
+
+        return $this->downloadPdf($employee);
+    }
+
+    private function downloadPdf(PayrollEmployee $employee): \Illuminate\Http\Response
+    {
         $pdf = Pdf::loadView('pdf.slip', [
             'employee' => $employee,
             'import' => $employee->import,
         ])->setPaper('a4', 'portrait');
 
         $nip = $employee->nip;
-        $filename = "SlipGaji_{$nip}_{$employee->import->period}.pdf";
+        $filename = $employee->import->type === 'jasa_2026'
+            ? "SlipJasa_{$nip}_{$employee->import->period}.pdf"
+            : "SlipGaji_{$nip}_{$employee->import->period}.pdf";
 
         return $pdf->download($filename);
     }
@@ -408,13 +464,28 @@ class PayrollController extends Controller
         ])->setPaper('a4', 'portrait');
 
         $nip = $employee->nip;
-        $path = "payroll/slip_{$employee->id}_{$nip}.pdf";
+        $prefix = $employee->import->type === 'jasa_2026' ? 'jasa_2026' : 'payroll';
+        $path = "{$prefix}/slip_{$employee->id}_{$nip}.pdf";
         Storage::put($path, $pdf->output());
 
         return $path;
     }
 
     public function destroy(PayrollImport $import): RedirectResponse
+    {
+        abort_unless($import->type === 'salary', 404);
+
+        return $this->deleteImport($import);
+    }
+
+    public function destroyJasa(PayrollImport $import): RedirectResponse
+    {
+        abort_unless($import->type === 'jasa_2026', 404);
+
+        return $this->deleteImport($import);
+    }
+
+    private function deleteImport(PayrollImport $import): RedirectResponse
     {
         foreach ($import->employees as $employee) {
             if ($employee->pdf_path && Storage::exists($employee->pdf_path)) {
@@ -424,11 +495,15 @@ class PayrollController extends Controller
 
         $import->delete();
 
-        return back()->with('success', 'Data import payroll berhasil dihapus.');
+        $label = $import->type === 'jasa_2026' ? 'Jasa' : 'payroll';
+
+        return back()->with('success', "Data import {$label} berhasil dihapus.");
     }
 
     public function updateEmployee(Request $request, PayrollEmployee $employee): RedirectResponse
     {
+        abort_unless($employee->import->type === 'salary', 404);
+
         $validated = $request->validate([
             'nip' => 'nullable|string|max:100',
             'rekening' => 'nullable|string|max:100',
@@ -437,6 +512,7 @@ class PayrollController extends Controller
             'departemen' => 'nullable|string|max:255',
             'golongan' => 'nullable|string|max:100',
             'email' => 'nullable|email|max:255',
+            'masa_kerja' => 'nullable|string|max:100',
             'hadir' => 'nullable|integer|min:0',
             'cuti' => 'nullable|integer|min:0',
             'sakit' => 'nullable|integer|min:0',
@@ -464,6 +540,7 @@ class PayrollController extends Controller
             'bon' => 'nullable|numeric|min:0',
             'jumlah_gaji' => 'nullable|numeric|min:0',
             'total_gaji' => 'nullable|numeric|min:0',
+            'jasa_2026' => 'nullable|numeric|min:0',
             'lembur_biasa' => 'nullable|numeric|min:0',
             'lembur_libur' => 'nullable|numeric|min:0',
             'jumlah_iuran' => 'nullable|numeric|min:0',
@@ -484,6 +561,20 @@ class PayrollController extends Controller
     }
 
     public function destroyEmployee(PayrollEmployee $employee): RedirectResponse
+    {
+        abort_unless($employee->import->type === 'salary', 404);
+
+        return $this->deleteEmployee($employee);
+    }
+
+    public function destroyJasaEmployee(PayrollEmployee $employee): RedirectResponse
+    {
+        abort_unless($employee->import->type === 'jasa_2026', 404);
+
+        return $this->deleteEmployee($employee);
+    }
+
+    private function deleteEmployee(PayrollEmployee $employee): RedirectResponse
     {
         if ($employee->pdf_path && Storage::exists($employee->pdf_path)) {
             Storage::delete($employee->pdf_path);

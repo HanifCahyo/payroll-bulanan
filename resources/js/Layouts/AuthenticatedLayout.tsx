@@ -1,11 +1,11 @@
-import Dropdown from "@/components/Dropdown";
-import { Link, usePage } from "@inertiajs/react";
-import { dashboard } from "@/routes";
-import { index as mailConfigIndex } from "@/routes/mail-config";
-import { form as payrollUploadForm } from "@/routes/payroll/upload";
-import { index as payrollIndex } from "@/routes/payroll";
-import { edit as profileEdit } from "@/routes/profile";
-import { useEffect, useState, type ReactNode } from "react";
+import Dropdown from '@/components/Dropdown';
+import { Link, usePage } from '@inertiajs/react';
+import { dashboard } from '@/routes';
+import { index as mailConfigIndex } from '@/routes/mail-config';
+import { form as payrollUploadForm } from '@/routes/payroll/upload';
+import { index as payrollIndex } from '@/routes/payroll';
+import { edit as profileEdit } from '@/routes/profile';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
     CircleUserRound,
     LayoutDashboard,
@@ -14,8 +14,9 @@ import {
     Menu,
     TimerReset,
     UploadCloud,
+    WalletCards,
     X,
-} from "lucide-react";
+} from 'lucide-react';
 
 type User = {
     name: string;
@@ -42,38 +43,51 @@ type AuthenticatedLayoutProps = {
 
 const navigation = [
     {
-        name: "Dashboard",
+        name: 'Dashboard',
         href: dashboard.url(),
-        match: "dashboard",
+        match: 'dashboard',
         icon: LayoutDashboard,
     },
     {
-        name: "Upload Payroll",
+        name: 'Upload Payroll',
         href: payrollUploadForm.url(),
-        match: "payroll.upload.form",
+        match: 'payroll.upload.form',
         icon: UploadCloud,
     },
     {
-        name: "Payroll",
+        name: 'Payroll',
         href: payrollIndex.url(),
-        match: "payroll.*",
+        match: 'payroll.*',
         icon: TimerReset,
     },
     {
-        name: "SMTP Config",
+        name: 'Jasa',
+        href: '/jasa-2026',
+        match: 'jasa-2026.*',
+        icon: WalletCards,
+    },
+    {
+        name: 'SMTP Config',
         href: mailConfigIndex.url(),
-        match: "mail-config.*",
+        match: 'mail-config.*',
         icon: Mail,
     },
 ];
 
 function isNavigationActive(match: string, url: string) {
-    if (match === "dashboard") return url === "/dashboard";
-    if (match === "payroll.upload.form")
-        return url.startsWith("/payroll/upload");
-    if (match === "payroll.*")
-        return url.startsWith("/payroll") && !url.startsWith("/payroll/upload");
-    return url.startsWith("/mail-config");
+    if (match === 'dashboard') return url === '/dashboard';
+    if (match === 'payroll.upload.form')
+        return (
+            url.startsWith('/payroll/upload') ||
+            url.startsWith('/jasa-2026/upload')
+        );
+    if (match === 'payroll.*')
+        return url.startsWith('/payroll') && !url.startsWith('/payroll/upload');
+    if (match === 'jasa-2026.*')
+        return (
+            url.startsWith('/jasa-2026') && !url.startsWith('/jasa-2026/upload')
+        );
+    return url.startsWith('/mail-config');
 }
 
 type SidebarLinkProps = {
@@ -97,8 +111,8 @@ function SidebarLink({
             onClick={onClick}
             className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition ${
                 active
-                    ? "bg-emerald-600 text-white shadow-lg shadow-emerald-600/20"
-                    : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+                    ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20'
+                    : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
             }`}
         >
             <Icon className="size-4 shrink-0" />
@@ -120,14 +134,14 @@ export default function AuthenticatedLayout({
         useState(false);
     const [toast, setToast] = useState<{
         msg: string;
-        type: "success" | "error";
+        type: 'success' | 'error';
     } | null>(null);
 
     useEffect(() => {
         if (flash?.success) {
-            setToast({ msg: flash.success, type: "success" });
+            setToast({ msg: flash.success, type: 'success' });
         } else if (flash?.error) {
-            setToast({ msg: flash.error, type: "error" });
+            setToast({ msg: flash.error, type: 'error' });
         }
 
         const timeout = window.setTimeout(() => setToast(null), 4000);
@@ -168,7 +182,7 @@ export default function AuthenticatedLayout({
                         <div className="pt-4">
                             <SidebarLink
                                 href={profileEdit.url()}
-                                active={url.startsWith("/profile")}
+                                active={url.startsWith('/profile')}
                                 icon={CircleUserRound}
                             >
                                 Profile
@@ -177,7 +191,7 @@ export default function AuthenticatedLayout({
                     </nav>
 
                     <div className="rounded-3xl border border-emerald-100 bg-white p-4 shadow-sm">
-                        <p className="text-xs font-medium uppercase tracking-[0.2em] text-emerald-600">
+                        <p className="text-xs font-medium tracking-[0.2em] text-emerald-600 uppercase">
                             Signed in as
                         </p>
                         <p className="mt-2 text-sm font-semibold text-slate-900">
@@ -278,7 +292,7 @@ export default function AuthenticatedLayout({
                                     ))}
                                     <SidebarLink
                                         href={profileEdit.url()}
-                                        active={url.startsWith("/profile")}
+                                        active={url.startsWith('/profile')}
                                         icon={CircleUserRound}
                                         onClick={() =>
                                             setShowingNavigationDropdown(false)
@@ -293,7 +307,7 @@ export default function AuthenticatedLayout({
 
                     {toast && (
                         <div
-                            className={`fixed right-4 top-4 z-50 rounded-2xl px-5 py-3 text-sm font-medium shadow-lg ${toast.type === "error" ? "bg-rose-600 text-white" : "bg-emerald-600 text-white"}`}
+                            className={`fixed top-4 right-4 z-50 rounded-2xl px-5 py-3 text-sm font-medium shadow-lg ${toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}`}
                         >
                             {toast.msg}
                         </div>

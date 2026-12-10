@@ -77,9 +77,7 @@
                                             <tr>
                                                 <td style="font-size: 12.5px; color: #64748b;">Dokumen</td>
                                                 <td align="right"
-                                                    style="font-size: 12.5px; font-weight: 700; color: #047857;">Slip
-                                                    Gaji
-                                                    Bulanan</td>
+                                                    style="font-size: 12.5px; font-weight: 700; color: #047857;">Slip Gaji Bulanan</td>
                                             </tr>
                                         </table>
                                     </td>

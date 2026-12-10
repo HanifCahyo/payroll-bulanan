@@ -43,6 +43,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/cancel-queue', [PayrollController::class, 'cancelQueue'])->name('cancel-queue');
     });
 
+    Route::prefix('jasa-2026')->name('jasa-2026.')->group(function () {
+        Route::get('/upload', [PayrollController::class, 'jasaForm'])->name('upload.form');
+        Route::post('/upload', [PayrollController::class, 'upload'])->defaults('type', 'jasa_2026')->name('upload');
+        Route::get('/', [PayrollController::class, 'jasaIndex'])->name('index');
+        Route::get('/{import}', [PayrollController::class, 'jasaDetail'])->name('detail');
+        Route::get('/employee/{employee}/pdf', [PayrollController::class, 'exportJasaPdf'])->name('pdf');
+        Route::post('/employee/{employee}/email', [PayrollEmailController::class, 'sendJasaOne'])->name('email.one');
+        Route::post('/{import}/email', [PayrollEmailController::class, 'sendJasaBulk'])->name('email.bulk');
+        Route::delete('/{import}', [PayrollController::class, 'destroyJasa'])->name('destroy');
+        Route::delete('/employee/{employee}', [PayrollController::class, 'destroyJasaEmployee'])->name('employee.destroy');
+        Route::post('/process-queue', [PayrollController::class, 'processQueue'])->name('process-queue');
+        Route::post('/cancel-queue', [PayrollController::class, 'cancelQueue'])->name('cancel-queue');
+    });
+
     Route::prefix('mail-config')->name('mail-config.')->group(function () {
         Route::get('/', [MailConfigController::class, 'index'])->name('index');
         Route::post('/', [MailConfigController::class, 'store'])->name('store');

@@ -16,14 +16,34 @@ class PayrollEmailController extends Controller
 {
     private const TYPE_PAYROLL = PayrollSlipMail::TYPE_PAYROLL;
 
+    private const TYPE_JASA_2026 = PayrollSlipMail::TYPE_JASA_2026;
+
     public function sendOne(PayrollEmployee $employee): RedirectResponse
     {
-        return $this->sendSingleDocument($employee, self::TYPE_PAYROLL);
+        abort_unless($employee->import->type === 'salary', 404);
+
+        return $this->sendSingleDocument($employee, $this->documentType($employee->import));
+    }
+
+    public function sendJasaOne(PayrollEmployee $employee): RedirectResponse
+    {
+        abort_unless($employee->import->type === 'jasa_2026', 404);
+
+        return $this->sendSingleDocument($employee, self::TYPE_JASA_2026);
     }
 
     public function sendBulk(Request $request, PayrollImport $import): RedirectResponse
     {
-        return $this->dispatchBulkDocument($request, $import, self::TYPE_PAYROLL);
+        abort_unless($import->type === 'salary', 404);
+
+        return $this->dispatchBulkDocument($request, $import, $this->documentType($import));
+    }
+
+    public function sendJasaBulk(Request $request, PayrollImport $import): RedirectResponse
+    {
+        abort_unless($import->type === 'jasa_2026', 404);
+
+        return $this->dispatchBulkDocument($request, $import, self::TYPE_JASA_2026);
     }
 
     private function sendSingleDocument(PayrollEmployee $employee, string $documentType): RedirectResponse
@@ -40,7 +60,7 @@ class PayrollEmailController extends Controller
         MailConfiguration::applyToMailer($config);
 
         try {
-            $pdfPath = $this->generatePdfForType($employee, $documentType);
+            $pdfPath = PayrollController::generateAndStorePayrollPdf($employee);
             Mail::to($employee->email)->send(new PayrollSlipMail($employee, $pdfPath, $documentType));
         } catch (TransportExceptionInterface $e) {
             return back()->with('error', 'Autentikasi SMTP gagal. Untuk Gmail gunakan App Password 16 karakter, bukan password biasa, dan pastikan 2FA aktif.');
@@ -99,23 +119,30 @@ class PayrollEmailController extends Controller
         return back()->with('success', $message);
     }
 
-    private function generatePdfForType(PayrollEmployee $employee, string $documentType): string
-    {
-        return PayrollController::generateAndStorePayrollPdf($employee);
-    }
-
     private function singleSuccessMessage(string $email, string $documentType, string $configName): string
     {
-        return "Email slip gaji terkirim ke {$email} via {$configName}";
+        $documentLabel = $this->documentLabel($documentType);
+
+        return "Email {$documentLabel} terkirim ke {$email} via {$configName}";
     }
 
     private function bulkSuccessMessage(int $totalDispatched, int $totalEmployees, string $documentType): string
     {
-        $message = "Berhasil dispatch {$totalDispatched} job email slip gaji.";
+        $message = "Berhasil dispatch {$totalDispatched} job email {$this->documentLabel($documentType)}.";
         if ($totalDispatched < $totalEmployees) {
             $message .= ' ('.($totalEmployees - $totalDispatched).' tertunda karena quota penuh)';
         }
 
         return $message;
+    }
+
+    private function documentType(PayrollImport $import): string
+    {
+        return $import->type === 'jasa_2026' ? self::TYPE_JASA_2026 : self::TYPE_PAYROLL;
+    }
+
+    private function documentLabel(string $documentType): string
+    {
+        return $documentType === self::TYPE_JASA_2026 ? 'slip Jasa' : 'slip gaji';
     }
 }

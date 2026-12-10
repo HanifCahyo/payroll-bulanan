@@ -16,6 +16,8 @@ class PayrollSlipMail extends Mailable
 
     public const TYPE_PAYROLL = 'payroll';
 
+    public const TYPE_JASA_2026 = 'jasa_2026';
+
     public function __construct(
         public PayrollEmployee $employee,
         public string $pdfPath,
@@ -25,11 +27,15 @@ class PayrollSlipMail extends Mailable
     public function envelope(): Envelope
     {
         $period = $this->employee->import->period;
+        if ($this->documentType === self::TYPE_JASA_2026) {
+            $period = preg_replace('/^JASA\s+/i', '', $period) ?? $period;
+        }
         $nama = $this->employee->nama;
 
         return new Envelope(
             subject: sprintf(
-                'SLIP GAJI %s_%s_PT. Gading Gadjah Mada',
+                '%s %s_%s_PT. Gading Gadjah Mada',
+                $this->documentType === self::TYPE_JASA_2026 ? 'SLIP JASA' : 'SLIP GAJI',
                 $period,
                 $nama,
             ),
@@ -39,7 +45,9 @@ class PayrollSlipMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.slip',
+            view: $this->documentType === self::TYPE_JASA_2026
+                ? 'emails.jasa'
+                : 'emails.slip',
         );
     }
 
@@ -48,10 +56,11 @@ class PayrollSlipMail extends Mailable
     {
         $period = $this->employee->import->period;
         $nip = $this->employee->nip;
+        $prefix = $this->documentType === self::TYPE_JASA_2026 ? 'SlipJasa' : 'SlipGaji';
 
         return [
             Attachment::fromStorage($this->pdfPath)
-                ->as("SlipGaji_{$nip}_{$period}.pdf")
+                ->as("{$prefix}_{$nip}_{$period}.pdf")
                 ->withMime('application/pdf'),
         ];
     }

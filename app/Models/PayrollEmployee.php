@@ -51,7 +51,9 @@ class PayrollEmployee extends Model
         'tk',
         'email_sent',
         'email_sent_at',
-        'pdf_path'
+        'pdf_path',
+        'masa_kerja',
+        'jasa_2026',
     ];
 
     protected $casts = [

@@ -22,6 +22,14 @@ import payrollEmail from "@/routes/payroll/email";
 import { pdf as payrollPdf } from "@/routes/payroll";
 import employeeRoutes from "@/routes/payroll/employee";
 import { index as payrollIndex } from "@/routes/payroll";
+import jasaEmail from "@/routes/jasa-2026/email";
+import {
+    cancelQueue as jasaCancelQueue,
+    index as jasaIndex,
+    pdf as jasaPdf,
+    processQueue as jasaProcessQueue,
+} from "@/routes/jasa-2026";
+import jasaEmployeeRoutes from "@/routes/jasa-2026/employee";
 import { Input } from "@/components/ui/input";
 
 type DecimalValue = number | string;
@@ -35,6 +43,8 @@ type Employee = {
     departemen: string | null;
     golongan: string | null;
     email: string | null;
+    masa_kerja: string | null;
+    jasa_2026: DecimalValue;
     hadir: number;
     cuti: number;
     sakit: number;
@@ -71,6 +81,7 @@ type Employee = {
 };
 type ImportData = {
     id: number;
+    type: "salary" | "jasa_2026";
     period: string;
     period_range: string;
     total_rows: number;
@@ -218,6 +229,7 @@ export default function Detail({
     employees = [],
     pendingJobsCount = 0,
 }: Props) {
+    const isJasa = payrollImport.type === "jasa_2026";
     const { flash } = usePage().props as {
         flash?: { success?: string; error?: string; info?: string };
     };
@@ -299,12 +311,17 @@ export default function Detail({
     };
     const removeEmployee = (employee: Employee) => {
         if (window.confirm(`Hapus data ${employee.nama ?? "karyawan"}?`))
-            router.delete(employeeRoutes.destroy.url(employee.id), {
-                preserveScroll: true,
-                onSuccess: () => notify("Data karyawan berhasil dihapus."),
-                onError: () =>
-                    notify("Gagal menghapus data karyawan.", "error"),
-            });
+            router.delete(
+                isJasa
+                    ? jasaEmployeeRoutes.destroy.url(employee.id)
+                    : employeeRoutes.destroy.url(employee.id),
+                {
+                    preserveScroll: true,
+                    onSuccess: () => notify("Data karyawan berhasil dihapus."),
+                    onError: () =>
+                        notify("Gagal menghapus data karyawan.", "error"),
+                },
+            );
     };
     const sendBulk = () => {
         if (
@@ -318,11 +335,18 @@ export default function Detail({
             );
             return;
         }
-        if (!window.confirm(`Kirim slip gaji baris ${bulkFrom}–${bulkTo}?`))
+        const documentName = isJasa ? "slip Jasa" : "slip gaji";
+        if (
+            !window.confirm(
+                `Kirim ${documentName} baris ${bulkFrom}–${bulkTo}?`,
+            )
+        )
             return;
         setSending(true);
         router.post(
-            payrollEmail.bulk.url(payrollImport.id),
+            isJasa
+                ? jasaEmail.bulk.url(payrollImport.id)
+                : payrollEmail.bulk.url(payrollImport.id),
             { from: bulkFrom, to: bulkTo },
             { preserveScroll: true, onFinish: () => setSending(false) },
         );
@@ -333,14 +357,17 @@ export default function Detail({
             return;
         }
         if (sendingEmployeeIdsRef.current.has(employee.id)) return;
+        const documentName = isJasa ? "slip Jasa" : "slip gaji";
         const action = employee.email_sent ? "Kirim ulang" : "Kirim";
-        if (!window.confirm(`${action} slip gaji ke ${employee.email}?`))
+        if (!window.confirm(`${action} ${documentName} ke ${employee.email}?`))
             return;
 
         sendingEmployeeIdsRef.current.add(employee.id);
         setSendingEmployeeIds((current) => new Set(current).add(employee.id));
         router.post(
-            payrollEmail.one.url(employee.id),
+            isJasa
+                ? jasaEmail.one.url(employee.id)
+                : payrollEmail.one.url(employee.id),
             {},
             {
                 preserveScroll: true,
@@ -358,7 +385,7 @@ export default function Detail({
     const processQueue = () => {
         setProcessingQueue(true);
         router.post(
-            "/payroll/process-queue",
+            isJasa ? jasaProcessQueue.url() : "/payroll/process-queue",
             {},
             {
                 preserveScroll: true,
@@ -371,7 +398,7 @@ export default function Detail({
             return;
         setCancelingQueue(true);
         router.post(
-            "/payroll/cancel-queue",
+            isJasa ? jasaCancelQueue.url() : "/payroll/cancel-queue",
             {},
             {
                 preserveScroll: true,
@@ -391,19 +418,21 @@ export default function Detail({
         <AuthenticatedLayout
             header={
                 <h2 className="text-xl font-semibold text-slate-900">
-                    Detail Payroll
+                    Detail {isJasa ? "Jasa" : "Payroll"}
                 </h2>
             }
         >
-            <Head title={`Payroll - ${payrollImport.period}`} />
+            <Head
+                title={`${isJasa ? "Jasa" : "Payroll"} - ${payrollImport.period}`}
+            />
             <div className="space-y-6">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <p className="text-xs font-medium tracking-[0.2em] text-emerald-600 uppercase">
-                            Payroll bulanan
+                            {isJasa ? "Jasa" : "Payroll bulanan"}
                         </p>
                         <h1 className="mt-2 text-3xl font-semibold text-slate-900">
-                            Data Payroll
+                            Data {isJasa ? "Jasa" : "Payroll"}
                         </h1>
                         <p className="mt-2 text-sm text-slate-500">
                             {payrollImport.period} ·{" "}
@@ -412,7 +441,7 @@ export default function Detail({
                         </p>
                     </div>
                     <Link
-                        href={payrollIndex.url()}
+                        href={isJasa ? jasaIndex.url() : payrollIndex.url()}
                         className="inline-flex items-center gap-2 rounded-2xl border border-emerald-100 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-emerald-50 hover:text-emerald-800"
                     >
                         Kembali
@@ -460,8 +489,9 @@ export default function Detail({
                                     Aksi batch
                                 </h2>
                                 <p className="text-sm text-slate-500">
-                                    Kirim slip gaji untuk rentang karyawan yang
-                                    dipilih.
+                                    Kirim {isJasa ? "slip Jasa" : "slip gaji"}{" "}
+                                    ke karyawan dengan alamat email pada rentang
+                                    baris yang dipilih.
                                 </p>
                             </div>
                             <div className="inline-flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
@@ -504,10 +534,14 @@ export default function Detail({
                                     <Send className="size-4" />{" "}
                                     {sending
                                         ? "Mengirim..."
-                                        : "Kirim slip gaji"}
+                                        : `Kirim ${isJasa ? "slip Jasa" : "slip gaji"}`}
                                 </button>
                             </div>
                         </div>
+                        <p className="mt-3 text-xs text-slate-500">
+                            Baris tanpa email atau yang sudah terkirim akan
+                            dilewati.
+                        </p>
                         <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 lg:flex-row lg:items-center lg:justify-between">
                             <div className="flex items-center gap-2 text-xs text-slate-600">
                                 <span
@@ -586,6 +620,7 @@ export default function Detail({
                         </div>
                     </div>
                 </div>
+
                 <div className="overflow-x-auto rounded-3xl border border-emerald-100 bg-white shadow-sm">
                     <div className="border-b border-slate-100 px-6 py-5">
                         <h2 className="text-lg font-semibold text-slate-900">
@@ -598,17 +633,30 @@ export default function Detail({
                     <table className="min-w-full text-sm">
                         <thead className="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
                             <tr>
-                                {[
-                                    "#",
-                                    "NIP",
-                                    "Nama",
-                                    "Departemen",
-                                    "Gaji Pokok",
-                                    "Total Gaji",
-                                    "Email",
-                                    "Status",
-                                    "Aksi",
-                                ].map((heading) => (
+                                {(isJasa
+                                    ? [
+                                          "#",
+                                          "NIP",
+                                          "Nama",
+                                          "Departemen",
+                                          "Masa Kerja",
+                                          "Jasa",
+                                          "Email",
+                                          "Status",
+                                          "Aksi",
+                                      ]
+                                    : [
+                                          "#",
+                                          "NIP",
+                                          "Nama",
+                                          "Departemen",
+                                          "Gaji Pokok",
+                                          "Total Gaji",
+                                          "Email",
+                                          "Status",
+                                          "Aksi",
+                                      ]
+                                ).map((heading) => (
                                     <th
                                         key={heading}
                                         className="px-4 py-3 text-left font-medium"
@@ -643,16 +691,34 @@ export default function Detail({
                                         <td className="px-4 py-4">
                                             {employee.departemen || "-"}
                                         </td>
-                                        <td className="px-4 py-4">
-                                            {money(employee.gaji_pokok)}
-                                        </td>
-                                        <td className="px-4 py-4">
-                                            {money(
-                                                Number(
-                                                    employee.total_gaji ?? 0,
-                                                ) + Number(employee.bon ?? 0),
-                                            )}
-                                        </td>
+                                        {isJasa ? (
+                                            <>
+                                                <td className="px-4 py-4">
+                                                    {employee.masa_kerja || "-"}
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    {money(employee.jasa_2026)}
+                                                </td>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <td className="px-4 py-4">
+                                                    {money(employee.gaji_pokok)}
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    {money(
+                                                        Number(
+                                                            employee.total_gaji ??
+                                                                0,
+                                                        ) +
+                                                            Number(
+                                                                employee.bon ??
+                                                                    0,
+                                                            ),
+                                                    )}
+                                                </td>
+                                            </>
+                                        )}
                                         <td className="px-4 py-4">
                                             {employee.email || "-"}
                                         </td>
@@ -686,8 +752,8 @@ export default function Detail({
                                                         )
                                                             ? "Sedang mengirim..."
                                                             : employee.email_sent
-                                                              ? "Kirim ulang slip gaji"
-                                                              : "Kirim slip gaji"
+                                                              ? `Kirim ulang slip ${isJasa ? "Jasa" : "gaji"}`
+                                                              : `Kirim slip ${isJasa ? "Jasa" : "gaji"}`
                                                     }
                                                 >
                                                     {employee.email_sent ? (
@@ -697,24 +763,32 @@ export default function Detail({
                                                     )}
                                                 </button>
                                                 <a
-                                                    href={payrollPdf.url(
-                                                        employee.id,
-                                                    )}
+                                                    href={
+                                                        isJasa
+                                                            ? jasaPdf.url(
+                                                                  employee.id,
+                                                              )
+                                                            : payrollPdf.url(
+                                                                  employee.id,
+                                                              )
+                                                    }
                                                     className="text-slate-600"
                                                     title="Unduh PDF"
                                                 >
                                                     <Download className="size-4" />
                                                 </a>
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        openEdit(employee)
-                                                    }
-                                                    className="text-sky-700"
-                                                    title="Edit"
-                                                >
-                                                    <Pencil className="size-4" />
-                                                </button>
+                                                {!isJasa && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            openEdit(employee)
+                                                        }
+                                                        className="text-sky-700"
+                                                        title="Edit"
+                                                    >
+                                                        <Pencil className="size-4" />
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
                                                     onClick={() =>
